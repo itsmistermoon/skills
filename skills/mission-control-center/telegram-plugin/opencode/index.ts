@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { Plugin } from '@opencode/plugin'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
+import { PermanentDeliveryError } from '../routing'
 import { startChannel } from '../channel'
 
 export default Plugin.define({
@@ -20,7 +21,7 @@ export default Plugin.define({
         if (message.method !== 'notifications/claude/channel') return
         if (!sessionID) throw new Error('Run /telegram-bind in a root session first')
         const {content, meta} = message.params as {content: string; meta: Record<string, string>}
-        if (meta.attachment_kind || meta.image_path) throw new Error('Incoming attachments are not supported yet')
+        if (meta.attachment_kind || meta.image_path) throw new PermanentDeliveryError('Incoming attachments are not supported yet')
         await ctx.session.prompt({
           sessionID,
           id: `msg_${createHash('sha256').update(`${meta.chat_id}:${meta.message_id ?? id}`).digest('hex').slice(0, 24)}`,

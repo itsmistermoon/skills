@@ -22,3 +22,20 @@ Upstream request: https://github.com/anthropics/claude-plugins-official/issues/8
 - `TELEGRAM_API_ROOT` y `options.apiRoot` habilitan pruebas con Bot API falso.
 - Pendientes: permisos de OpenCode por botones, adjuntos entrantes e integración
   con `fleet cm`. Ver `opencode/README.md` para límites y prueba reproducible.
+
+## Correcciones de admisión y estado compartido
+
+- Latido cada 5 s en líder, dueño y claim; los registros con más de 30 s sin
+  latido dejan de estar vivos aunque el PID exista. Reiniciar todas las sesiones
+  del bot al actualizar: los procesos anteriores no renuevan estos registros.
+- Admisión con timeout de 30 s: un fallo no bloquea los archivos siguientes, ni
+  provoca llamadas paralelas para el mismo archivo pendiente. Los adjuntos no
+  admisibles de OpenCode pasan a `dead/<repo>/` con un solo aviso. Los textos sin
+  vínculo se conservan; los errores repetidos se informan como máximo cada 30 s.
+- Claude cambia de **a lo más una vez** a **al menos una vez** para mensajes del
+  spool: una caída entre notificación y borrado puede reentregar el mensaje.
+  OpenCode deduplica admisiones mediante IDs estables; Claude no deduplica la
+  ejecución del turno. No se promete ejecución exactamente una vez en Claude.
+- Las descargas usan el API root configurado y los errores redactan el token.
+- La integración elimina todas las variables `TELEGRAM_*` heredadas, fija estado
+  y temas dentro del scratch y aborta si alguna ruta escapa de él.

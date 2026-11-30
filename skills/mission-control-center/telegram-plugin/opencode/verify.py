@@ -12,6 +12,9 @@ import time
 import urllib.error
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import sys
+sys.dont_write_bytecode = True
+from fixture_env import isolated_env
 
 HERE = Path(__file__).resolve().parent
 ROOT = Path(tempfile.mkdtemp(prefix='opencode-telegram-channel-'))
@@ -86,14 +89,9 @@ class Instance:
         self.repo.mkdir()
         init_repo(self.repo)
         xdg = ROOT / ('xdg-' + key)
-        env = {k: v for k, v in os.environ.items() if not any(s in k.upper() for s in ['TOKEN', 'SECRET', 'PASSWORD', 'API_KEY'])}
+        env = isolated_env(ROOT, STATE)
         for kind in ['DATA', 'STATE', 'CONFIG', 'CACHE']:
             env['XDG_' + kind + '_HOME'] = str(xdg / kind.lower())
-        # Avoid inheriting a user-selected config or plugin directory.
-        for k in list(env):
-            if k.startswith('OPENCODE_'):
-                del env[k]
-        env['TELEGRAM_BOT_TOKEN'] = '123:fake'
         config = xdg / 'config' / 'opencode'
         config.mkdir(parents=True)
         config.joinpath('opencode.json').write_text(json.dumps({'plugins': [
@@ -146,9 +144,18 @@ class Instance:
 UPDATES = []
 SENDS = []
 POLLS = []
+DOWNLOADS = []
 UPDATE_ID = 0
 class Telegram(BaseHTTPRequestHandler):
     def log_message(self, *args): pass
+    def do_GET(self):
+        assert '/file/bot123:fake/' in self.path, 'Unexpected download endpoint'
+        DOWNLOADS.append(self.path)
+        payload = b'fixture download'
+        self.send_response(200)
+        self.send_header('Content-Length',str(len(payload)))
+        self.end_headers()
+        self.wfile.write(payload)
     def do_POST(self):
         if self.headers.get('Transfer-Encoding') == 'chunked':
             chunks = []
@@ -165,7 +172,17 @@ class Telegram(BaseHTTPRequestHandler):
         try: body = json.loads(raw) if raw else {}
         except ValueError: body = {'multipart': raw.decode(errors='replace')}
         method = self.path.rsplit('/', 1)[-1]
-        if method == 'getMe':
+        if method == 'getFile' and body.get('file_id') == 'error-secret':
+            payload = json.dumps({'ok':False,'error_code':400,'description':'fixture token=123:fake'}).encode()
+            self.send_response(200)
+            self.send_header('Content-Type','application/json')
+            self.send_header('Content-Length',str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+            return
+        if method == 'getFile':
+            result = {'file_id':'fixture','file_unique_id':'fixture','file_path':'files/fixture.txt'}
+        elif method == 'getMe':
             result = {'id':123,'is_bot':True,'first_name':'Fixture','username':'fixture_bot'}
         elif method == 'getUpdates':
             POLLS.append(self.path.split('/')[1])
@@ -193,8 +210,8 @@ class Claude:
     def __init__(self):
         repo = ROOT / 'A'
         if not repo.exists(): init_repo(repo)
-        env = {k:v for k,v in os.environ.items() if not any(x in k.upper() for x in ['TOKEN','SECRET','PASSWORD','API_KEY']) and not k.startswith(('TELEGRAM_', 'CLAUDE_'))}
-        env.update(TELEGRAM_BOT_TOKEN='123:fake',TELEGRAM_STATE_DIR=str(STATE),CLAUDE_PROJECT_DIR=str(repo),TELEGRAM_API_ROOT=f'http://127.0.0.1:{telegram.server_port}/claude')
+        env = isolated_env(ROOT, STATE)
+        env.update(CLAUDE_PROJECT_DIR=str(repo),TELEGRAM_API_ROOT=f'http://127.0.0.1:{telegram.server_port}/claude')
         self.messages = []
         self.logs = []
         self.p = subprocess.Popen(['bun',str(HERE.parent/'server.ts')],cwd=repo,env=env,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
@@ -225,9 +242,12 @@ try:
     sb = b.session('Telegram B')
     b.api('GET', '/api/command')
     wait_for(lambda:list((STATE/'claims'/'B').glob('*')),'OpenCode claim')
+    heartbeat_files = [STATE/'bot.pid', STATE/'owners'/'B', STATE/'claims'/'B'/str(b.p.pid), STATE/'claims'/'A'/str(claude.p.pid)]
+    heartbeat_initial = {path:path.stat().st_mtime_ns for path in heartbeat_files}
     incoming(22,'CLAUDE_TO_OPENCODE')
     wait_for(lambda:list((STATE/'spool'/'B').glob('*.json')),'unbound spool')
-    time.sleep(1.2)
+    time.sleep(3.2)
+    assert sum('Run /telegram-bind' in line for line in b.logs)==1, b.logs
     assert not SENDS, 'An unbound session must not admit a message'
     b.bind(sb)
     wait_for(lambda:any(x.get('text')=='CLAUDE_TO_OPENCODE' for x in SENDS),'Claude leader routes to OpenCode and real reply')
@@ -252,6 +272,8 @@ try:
     time.sleep(1)
     assert 'REJECTED_SENDER' not in json.dumps(b.context(sb))
     # Stop the leader, then start a Claude follower after OpenCode has taken over.
+    wait_for(lambda:all(path.stat().st_mtime_ns > previous for path,previous in heartbeat_initial.items()),'leader and claim heartbeat',timeout=7)
+    record('heartbeat-pass')
     claude.stop()
     wait_for(lambda:'open' in POLLS,'OpenCode takeover',timeout=12)
     follower = Claude()
@@ -266,6 +288,27 @@ try:
     assert not result.get('result',{}).get('isError'), result
     assert sum(x.get('method')=='sendDocument' for x in SENDS)==2
     assert any(x.get('text')=='CLAUDE_REPLY' and str(x.get('message_thread_id'))=='11' for x in SENDS)
+    follower.send({'jsonrpc':'2.0','id':3,'method':'tools/call','params':{'name':'download_attachment','arguments':{'file_id':'fixture'}}})
+    downloaded = wait_for(lambda:next((x for x in follower.messages if x.get('id')==3),None),'download through configured API root')
+    assert not downloaded['result'].get('isError'), downloaded
+    download_path = Path(downloaded['result']['content'][0]['text'])
+    assert download_path.resolve().is_relative_to(ROOT.resolve())
+    assert download_path.read_text() == 'fixture download'
+    assert DOWNLOADS and DOWNLOADS[-1].startswith('/claude/file/')
+    follower.send({'jsonrpc':'2.0','id':4,'method':'tools/call','params':{'name':'download_attachment','arguments':{'file_id':'error-secret'}}})
+    failed = wait_for(lambda:next((x for x in follower.messages if x.get('id')==4),None),'redacted download error')
+    assert failed['result'].get('isError') and '123:fake' not in json.dumps(failed)
+    record('download-root-redaction-pass')
+    # Unsupported OpenCode attachments are quarantined once and do not block text.
+    global_update = {'update_id':UPDATE_ID+1,'message':{'message_id':UPDATE_ID+1,'date':int(time.time()),'from':{'id':7,'is_bot':False,'first_name':'Fixture'},'chat':{'id':-100,'type':'supergroup'},'is_topic_message':True,'message_thread_id':22,'document':{'file_id':'fixture','file_unique_id':'fixture','file_name':'fixture.txt'}}}
+    UPDATE_ID += 1
+    UPDATES.append(global_update)
+    wait_for(lambda:list((STATE/'dead'/'B').glob('*.json')),'unsupported attachment quarantined')
+    incoming(22,'AFTER_ATTACHMENT')
+    wait_for(lambda:any(x.get('text')=='AFTER_ATTACHMENT' for x in SENDS),'text after unsupported attachment')
+    time.sleep(1.2)
+    assert sum('quarantined' in line for line in b.logs)==1
+    record('dead-letter-pass')
     # Verify steer admission in a busy real session.
     incoming(22,'BUSY_BASE')
     wait_for(GATE_ENTERED.is_set,'busy provider')
@@ -284,7 +327,7 @@ try:
     assert 'ONLY_C' not in json.dumps(b.context(sb))
     assert sum('leader for routing' in line for line in b.logs)==1
     record('multi-location-pass')
-    record('PASS',checks=['Claude leader to real OpenCode follower','OpenCode takeover to Claude follower','one poller','sender allowlist','topic reply','file reply','busy steer','unbound retention','idempotent replay','multiple locations one poller'])
+    record('PASS',checks=['Claude leader to real OpenCode follower','OpenCode takeover to Claude follower','one poller','sender allowlist','topic reply','file reply','busy steer','unbound retention','idempotent replay','multiple locations one poller','download API root and redaction','dead-letter without queue blocking'])
 finally:
     GATE_RELEASE.set()
     for p in PROCESSES:

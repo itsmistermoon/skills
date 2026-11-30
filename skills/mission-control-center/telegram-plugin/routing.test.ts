@@ -64,3 +64,55 @@ test('failed admission retains a message and successful admission acknowledges i
     expect(accepted).toEqual(['retry'])
   } finally { rmSync(dir, {recursive: true, force: true}) }
 })
+
+test('una admisión que no responde vence sin bloquear el siguiente mensaje', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'telegram-timeout-'))
+  try {
+    const router = createRouter<{text: string}>(dir, 'home')
+    router.spool('repo', {text: 'hung'})
+    await Bun.sleep(2)
+    router.spool('repo', {text: 'next'})
+    let release!: () => void
+    const hung = new Promise<void>(resolve => { release = resolve })
+    const accepted: string[] = []
+    const accept = async (payload: {text: string}) => {
+      if (payload.text === 'hung') await hung
+      accepted.push(payload.text)
+    }
+    const delivery = router.deliver('repo', new Set(['repo']), accept, {timeoutMs: 20})
+    await expect(Promise.race([delivery, Bun.sleep(200).then(() => { throw new Error('queue stuck') })])).rejects.toThrow('admission timed out')
+    expect(accepted).toEqual(['next'])
+    await router.deliver('repo', new Set(['repo']), accept, {timeoutMs: 20})
+    expect(accepted).toEqual(['next'])
+    release()
+    await Bun.sleep(5)
+    await router.deliver('repo', new Set(['repo']), accept, {timeoutMs: 20})
+    expect(accepted).toEqual(['next', 'hung'])
+  } finally { rmSync(dir, {recursive: true, force: true}) }
+})
+
+test('una admisión imposible va a dead una sola vez y deja pasar lo siguiente', async () => {
+  const { PermanentDeliveryError } = await import('./routing')
+  const { readdirSync, readFileSync } = await import('fs')
+  const dir = mkdtempSync(join(tmpdir(), 'telegram-dead-'))
+  try {
+    const router = createRouter<{text: string}>(dir, 'home')
+    router.spool('repo', {text: 'attachment'})
+    await Bun.sleep(2)
+    router.spool('repo', {text: 'next'})
+    const accepted: string[] = []
+    const quarantined: string[] = []
+    const accept = async (payload: {text: string}) => {
+      if (payload.text === 'attachment') throw new PermanentDeliveryError('unsupported attachment')
+      accepted.push(payload.text)
+    }
+    const options = {onDead: (id: string) => { quarantined.push(id) }}
+    await router.deliver('repo', new Set(['repo']), accept, options)
+    await router.deliver('repo', new Set(['repo']), accept, options)
+    expect(accepted).toEqual(['next'])
+    expect(quarantined).toHaveLength(1)
+    const files = readdirSync(join(dir, 'dead', 'repo'))
+    expect(files).toHaveLength(1)
+    expect(JSON.parse(readFileSync(join(dir, 'dead', 'repo', files[0]), 'utf8'))).toEqual({text: 'attachment'})
+  } finally { rmSync(dir, {recursive: true, force: true}) }
+})

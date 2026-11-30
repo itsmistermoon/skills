@@ -25,6 +25,7 @@ import { execFileSync } from 'child_process'
 import { join, extname, sep, basename, dirname } from 'path'
 import { logMessage } from './message-log'
 import { createRouter } from './routing'
+import { createLease, isLiveRecord, HEARTBEAT_MS } from './lease'
 import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js'
 
 export type Payload = { method: string; params: Record<string, unknown> }
@@ -51,6 +52,7 @@ export async function startChannel(options: {
   } catch {}
 
   const TOKEN = options.token ?? env.TELEGRAM_BOT_TOKEN
+  const safeError = (error: unknown) => String(error).split(TOKEN ?? '').join('[redactado]')
   const STATIC = env.TELEGRAM_ACCESS_MODE === 'static'
 
   if (!TOKEN) {
@@ -86,47 +88,23 @@ export async function startChannel(options: {
   }
   const KEY = repoKey()
 
-  function alive(pid: number): boolean {
-    if (!(pid > 1)) return false
-    try { process.kill(pid, 0) } catch { return false }
-    return true
-  }
-
-  // Exclusive owner records coordinate both keys and polling across processes.
   const identity = `${process.pid} ${KEY} ${randomBytes(8).toString('hex')}`
-  function acquire(file: string): boolean {
-    for (let attempt = 0; attempt < 2; attempt++) {
-      try {
-        writeFileSync(file, identity, { flag: 'wx', mode: 0o600 })
-        return true
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
-      }
-      let holder = ''
-      try { holder = readFileSync(file, 'utf8') } catch { continue }
-      if (holder === identity) return true
-      // A contender can observe the newly created file before its write finishes.
-      if (!holder.trim() && Date.now() - statSync(file).mtimeMs < 10000) return false
-      if (alive(parseInt(holder, 10))) return false
-      try { if (readFileSync(file, 'utf8') === holder) rmSync(file) } catch {}
-    }
-    return false
-  }
-  function release(file: string): void {
-    try { if (readFileSync(file, 'utf8') === identity) rmSync(file) } catch {}
-  }
+  const leaderLease = createLease(PID_FILE, identity)
+  let pollingLeader = false
   mkdirSync(join(STATE_DIR, 'owners'), { recursive: true, mode: 0o700 })
   const OWNER_FILE = join(STATE_DIR, 'owners', KEY)
   mkdirSync(join(CLAIMS_DIR, KEY), { recursive: true, mode: 0o700 })
   const CLAIM_FILE = join(CLAIMS_DIR, KEY, String(process.pid))
-  const duplicate = readdirSync(join(CLAIMS_DIR, KEY)).some(pid => alive(Number(pid))) || !acquire(OWNER_FILE)
+  const claimLease = createLease(CLAIM_FILE, identity)
+  const ownerLease = createLease(OWNER_FILE, identity)
+  const duplicate = readdirSync(join(CLAIMS_DIR, KEY)).some(pid => isLiveRecord(join(CLAIMS_DIR, KEY, pid), Number(pid))) || !ownerLease.acquire()
   const duplicateWarning = `another session already handles ${KEY}; this session will not receive messages`
   if (duplicate) process.stderr.write(`telegram channel: ${duplicateWarning}\n`)
-  else writeFileSync(CLAIM_FILE, '', { mode: 0o600 })
+  else writeFileSync(CLAIM_FILE, identity, { mode: 0o600 })
 
   function record(direction: 'entra' | 'sale', topic: string | undefined, text: string): void {
     try { logMessage(STATE_DIR, direction, topic ?? 'General', text, new Date(), [TOKEN!]) }
-    catch (err) { process.stderr.write(`telegram channel: message log failed: ${err}\n`) }
+    catch (err) { process.stderr.write(`telegram channel: message log failed: ${safeError(err)}\n`) }
   }
 
   function liveKeys(): Set<string> {
@@ -135,7 +113,7 @@ export async function startChannel(options: {
     try { dirs = readdirSync(CLAIMS_DIR) } catch {}
     for (const k of dirs) {
       for (const p of (() => { try { return readdirSync(join(CLAIMS_DIR, k)) } catch { return [] } })()) {
-        if (alive(Number(p))) keys.add(k)
+        if (isLiveRecord(join(CLAIMS_DIR, k, p), Number(p))) keys.add(k)
         else { try { rmSync(join(CLAIMS_DIR, k, p)) } catch {} }
       }
     }
@@ -153,15 +131,18 @@ export async function startChannel(options: {
     return undefined
   }
 
-  function tryLead(): boolean { return acquire(PID_FILE) }
+  function tryLead(): boolean {
+    pollingLeader = leaderLease.acquire()
+    return pollingLeader
+  }
 
   // Last-resort safety net — without these the process dies silently on any
   // unhandled promise rejection. With them it logs and keeps serving tools.
   if (!options.deliver) process.on('unhandledRejection', err => {
-    process.stderr.write(`telegram channel: unhandled rejection: ${err}\n`)
+    process.stderr.write(`telegram channel: unhandled rejection: ${safeError(err)}\n`)
   })
   if (!options.deliver) process.on('uncaughtException', err => {
-    process.stderr.write(`telegram channel: uncaught exception: ${err}\n`)
+    process.stderr.write(`telegram channel: uncaught exception: ${safeError(err)}\n`)
   })
 
   // Permission-reply spec from anthropics/claude-cli-internal
@@ -170,7 +151,8 @@ export async function startChannel(options: {
   // Strict: no bare yes/no (conversational), no prefix/suffix chatter.
   const PERMISSION_REPLY_RE = /^\s*(y|yes|n|no)\s+([a-km-z]{5})\s*$/i
 
-  const bot = new Bot(TOKEN, { client: { apiRoot: options.apiRoot ?? env.TELEGRAM_API_ROOT ?? 'https://api.telegram.org' } })
+  const API_ROOT = (options.apiRoot ?? env.TELEGRAM_API_ROOT ?? 'https://api.telegram.org').replace(/\/$/, '')
+  const bot = new Bot(TOKEN, { client: { apiRoot: API_ROOT } })
   let botUsername = ''
   const messageTopics = new Map<string, string>()
   bot.api.config.use(async (prev, method, payload, signal) => {
@@ -447,7 +429,7 @@ export async function startChannel(options: {
       void bot.api.sendMessage(senderId, "Paired! Say hi to Claude.").then(
         () => rmSync(file, { force: true }),
         err => {
-          process.stderr.write(`telegram channel: failed to send approval confirm: ${err}\n`)
+          process.stderr.write(`telegram channel: failed to send approval confirm: ${safeError(err)}\n`)
           // Remove anyway — don't loop on a broken send.
           rmSync(file, { force: true })
         },
@@ -675,7 +657,7 @@ export async function startChannel(options: {
               sentIds.push(sent.message_id)
             }
           } catch (err) {
-            const msg = err instanceof Error ? err.message : String(err)
+            const msg = safeError(err)
             throw new Error(
               `reply failed after ${sentIds.length} of ${chunks.length} chunk(s) sent: ${msg}`,
             )
@@ -716,7 +698,7 @@ export async function startChannel(options: {
           const file_id = args.file_id as string
           const file = await bot.api.getFile(file_id)
           if (!file.file_path) throw new Error('Telegram returned no file_path — file may have expired')
-          const url = `https://api.telegram.org/file/bot${TOKEN}/${file.file_path}`
+          const url = `${API_ROOT}/file/bot${TOKEN}/${file.file_path}`
           const res = await fetch(url)
           if (!res.ok) throw new Error(`download failed: HTTP ${res.status}`)
           const buf = Buffer.from(await res.arrayBuffer())
@@ -750,7 +732,7 @@ export async function startChannel(options: {
           }
       }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err)
+      const msg = safeError(err)
       return {
         content: [{ type: 'text', text: `${req.params.name} failed: ${msg}` }],
         isError: true,
@@ -780,10 +762,19 @@ export async function startChannel(options: {
 
   async function drainSpools(): Promise<void> {
     if (duplicate) return
-    await router.deliver(KEY, KEY === HOME_KEY ? liveKeys() : new Set(), notify)
+    await router.deliver(KEY, KEY === HOME_KEY ? liveKeys() : new Set(), notify, {
+      onDead: (id, error) => { process.stderr.write(`telegram channel: quarantined ${id}: ${safeError(error)}\n`) },
+    })
   }
+  let lastDeliveryError = ''
+  let lastDeliveryLog = 0
   const drainTimer = setInterval(() => { void drainSpools().catch(err => {
-    process.stderr.write(`telegram channel: spool delivery failed: ${err}\n`)
+    const message = safeError(err)
+    if (message !== lastDeliveryError || Date.now() - lastDeliveryLog >= 30000) {
+      process.stderr.write(`telegram channel: spool delivery failed: ${message}\n`)
+      lastDeliveryError = message
+      lastDeliveryLog = Date.now()
+    }
   }) }, 1000)
   drainTimer.unref()
 
@@ -797,11 +788,12 @@ export async function startChannel(options: {
     process.stderr.write('telegram channel: shutting down\n')
     clearInterval(drainTimer)
     clearInterval(watchdog)
+    clearInterval(heartbeat)
     if (approvalTimer) clearInterval(approvalTimer)
     const releaseOwnership = () => {
-      release(PID_FILE)
-      release(OWNER_FILE)
-      if (!duplicate) { try { rmSync(CLAIM_FILE) } catch {} }
+      leaderLease.release()
+      ownerLease.release()
+      if (!duplicate) claimLease.release()
     }
     // Keep ownership until grammy has aborted polling and confirmed its final
     // offset. Otherwise the successor can overlap the old getUpdates request.
@@ -829,6 +821,14 @@ export async function startChannel(options: {
   const watchdog = setInterval(() => {
     if (!options.deliver && (process.stdin.destroyed || process.stdin.readableEnded)) shutdown()
   }, 5000).unref()
+
+  const heartbeat = setInterval(() => {
+    if (duplicate || shuttingDown) return
+    if (!ownerLease.touch() || !claimLease.touch() || (pollingLeader && !leaderLease.touch())) {
+      void shutdown()
+      return
+    }
+  }, HEARTBEAT_MS).unref()
 
   // Commands are DM-only. Responding in groups would: (1) leak pairing codes via
   // /status to other group members, (2) confirm bot presence in non-allowlisted
@@ -954,7 +954,7 @@ export async function startChannel(options: {
       try {
         const file = await ctx.api.getFile(best.file_id)
         if (!file.file_path) return undefined
-        const url = `https://api.telegram.org/file/bot${TOKEN}/${file.file_path}`
+        const url = `${API_ROOT}/file/bot${TOKEN}/${file.file_path}`
         const res = await fetch(url)
         const buf = Buffer.from(await res.arrayBuffer())
         const ext = file.file_path.split('.').pop() ?? 'jpg'
@@ -963,7 +963,7 @@ export async function startChannel(options: {
         writeFileSync(path, buf)
         return path
       } catch (err) {
-        process.stderr.write(`telegram channel: photo download failed: ${err}\n`)
+        process.stderr.write(`telegram channel: photo download failed: ${safeError(err)}\n`)
         return undefined
       }
     })
@@ -1146,14 +1146,14 @@ export async function startChannel(options: {
         },
       },
     }).catch(err => {
-      process.stderr.write(`telegram channel: failed to deliver inbound to Claude: ${err}\n`)
+      process.stderr.write(`telegram channel: failed to deliver inbound to Claude: ${safeError(err)}\n`)
     })
   }
 
   // Without this, any throw in a message handler stops polling permanently
   // (grammy's default error handler calls bot.stop() and rethrows).
   bot.catch(err => {
-    process.stderr.write(`telegram channel: handler error (polling continues): ${err.error}\n`)
+    process.stderr.write(`telegram channel: handler error (polling continues): ${safeError(err.error)}\n`)
   })
 
   // Retry polling with backoff on any error. Previously only 409 was retried —
@@ -1200,7 +1200,7 @@ export async function startChannel(options: {
         const delay = Math.min(1000 * attempt, 15000)
         const detail = is409
           ? `409 Conflict${attempt === 1 ? ' — another instance is polling (zombie session, or a second Claude Code running?)' : ''}`
-          : `polling error: ${err}`
+          : `polling error: ${safeError(err)}`
         process.stderr.write(`telegram channel: ${detail}, retrying in ${delay / 1000}s\n`)
         await new Promise(r => setTimeout(r, delay))
       }
