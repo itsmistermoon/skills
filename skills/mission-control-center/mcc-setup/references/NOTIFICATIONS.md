@@ -40,7 +40,7 @@ Merge into existing `hooks` arrays rather than replacing them. Requires `jq`.
 To answer from the phone. Two plugin choices, both on the same bot as `bin/notify`:
 
 - **Official** `telegram@claude-plugins-official`: direct messages, or a group where every reply lands in General.
-- **Topics fork** in [../../telegram-plugin/](../../telegram-plugin/) (`telegram@itsmistermoon-skills`): with the topics group, each repo's sessions read and answer in that repo's topic, and the home repo takes General plus topics with no open session. **Routing:** read [CHANGES.md](../../telegram-plugin/CHANGES.md) when choosing the topics fork.
+- **Topics fork** in [itsmistermoon/telegram-channel](https://github.com/itsmistermoon/telegram-channel) (`telegram@itsmistermoon-skills`): with the topics group, each repo's sessions read and answer in that repo's topic, and the home repo takes General plus topics with no open session. **Routing:** read [CHANGES.md](https://github.com/itsmistermoon/telegram-channel/blob/main/CHANGES.md) when choosing the topics fork.
 
 Steps for the topics fork:
 

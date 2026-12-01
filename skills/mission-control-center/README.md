@@ -29,4 +29,4 @@ The Claude Code plugin exposes the skills as `/mission-control-center:mcc-handov
 
 ## Telegram channel
 
-[`telegram-plugin/`](telegram-plugin/) is an optional fork of the official Telegram channel that gives each repo its own forum topic. Claude Code and [OpenCode](telegram-plugin/opencode/README.md) share one poller. With it, you can answer `mcc-coast` from your phone. Without it, `mcc-coast` still logs everything and can still send notifications through `bin/notify`. Setup steps are in [`mcc-setup/references/NOTIFICATIONS.md`](mcc-setup/references/NOTIFICATIONS.md).
+[`telegram-channel`](https://github.com/itsmistermoon/telegram-channel) is an optional fork of the official Telegram channel that gives each repo its own forum topic. Claude Code and [OpenCode](https://github.com/itsmistermoon/telegram-channel/blob/main/opencode/README.md) share one poller. With it, you can answer `mcc-coast` from your phone. Without it, `mcc-coast` still logs everything and can still send notifications through `bin/notify`. Setup steps are in [`mcc-setup/references/NOTIFICATIONS.md`](mcc-setup/references/NOTIFICATIONS.md).

@@ -16,7 +16,7 @@ Each group is a folder under [`skills/`](skills/) with its own `README.md` that 
 Listed in [`.claude-plugin/marketplace.json`](.claude-plugin/marketplace.json):
 
 - **mission-control-center** and **wiki-radiant**: the skills of those groups.
-- **telegram**: Telegram channel with forum-topic routing by repo, shared by Claude Code and OpenCode sessions (one poller, leader takeover). Source and setup: [`skills/mission-control-center/telegram-plugin/`](skills/mission-control-center/telegram-plugin/README.md).
+- **telegram**: Telegram channel with forum-topic routing by repo, shared by Claude Code and OpenCode sessions (one poller, leader takeover). Source and setup: [itsmistermoon/telegram-channel](https://github.com/itsmistermoon/telegram-channel); this marketplace installs it from there.
 
 ## Development
 
