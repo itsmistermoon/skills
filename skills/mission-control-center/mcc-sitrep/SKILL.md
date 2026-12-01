@@ -1,10 +1,20 @@
 ---
 name: mcc-sitrep
-description: "Sitrep: report fleet state and resolve decisions on a status request, return from mcc-coast, or fresh session start."
-argument-hint: "{since: date, time, or event} {focus: an owner or domain}"
+description: "Sitrep: report fleet state and resolve decisions on a status request, return from mcc-coast, or fresh session start. With session, recap only this session since the user's last real message."
+argument-hint: "{session} | {since: date, time, or event} {focus: an owner or domain}"
 ---
 
 The user reads a **brief**, not your research: you hold every fact, they get only what changes what they do. Name each item by what it is, with its number or link as support, never a bare list of numbers.
+
+## Session mode
+
+Use it when the argument is `session`, or the user asks to catch up on this session since they last looked. It replaces steps 1 to 4 and 6; step 5 still applies.
+
+1. **Boundary:** the user's last real message before this one. A real message is one the user typed. These are not real messages: messages from subagents, crewmates or other agents, alarms, watch or tracker notices, channel messages, system or hook injections, and skill or command expansions. A message that only relays one of those is not real either.
+2. **Recap from the transcript only:** do not run the fleet map, the tracker or any other tool. Report what happened after the boundary: work finished, PRs opened or merged with their full URLs, failures, decisions taken, new decisions needed, and work still running at the last visible event.
+3. **Open decisions:** scan the whole session, not only the interval, for questions put to the user that no later answer of theirs resolved. List each once.
+4. If nothing happened after the boundary and no decision is open, say so in one sentence. If context compaction hid the boundary, say so and recap only what is visible.
+5. Then clear the open decisions with step 5, starting with the one of most impact.
 
 ## 1. Window and focus
 
@@ -12,7 +22,7 @@ The window starts at the first that applies:
 
 1. A start the user gave as argument.
 2. `since:` in `.mcc/COAST.md`, when it exists (return from away mode).
-3. The user's previous message in this session.
+3. The user's last real message in this session (see Session mode).
 4. 24 hours ago.
 
 A focus the user names ("Imaquinaria", "my personal projects") maps to one owner of the fleet manifest. With a focus, the report covers that owner only, plus one line of anomalies that cost elsewhere.
