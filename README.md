@@ -1,10 +1,23 @@
 # skills
 
-Claude skills for the captain, versioned in this repo and organized into groups. Each group is a folder under [`skills/`](skills/) with its own `README.md` that lists its skills.
+moon's agent skills and plugins, versioned here and installed from this repo's marketplace (`itsmistermoon-skills`). They run in Claude Code and OpenCode.
 
 ## Groups
 
-- **[branding](skills/branding/README.md)**: brand identity and logo construction.
-- **[misc](skills/misc/README.md)**: general-purpose skills without a dedicated theme.
-- **[mission-control-center](skills/mission-control-center/README.md)**: `mcc`, session memory, task tracker, away mode, fleet coordination, and situation reports for agent work in a repo.
+Each group is a folder under [`skills/`](skills/) with its own `README.md` that lists its skills.
+
+- **[branding](skills/branding/README.md)**: Imaquinaria brand identity and logo construction.
+- **[misc](skills/misc/README.md)**: general-purpose skills (web search, AEO, prompts, viral hooks, bookmarks).
+- **[mission-control-center](skills/mission-control-center/README.md)**: `mcc` session memory, task tracker, away mode, fleet coordination and situation reports for agent work in a repo.
 - **[wiki-radiant](skills/wiki-radiant/README.md)**: personal knowledge base (ingest, query, lint).
+
+## Plugins
+
+Listed in [`.claude-plugin/marketplace.json`](.claude-plugin/marketplace.json):
+
+- **mission-control-center** and **wiki-radiant**: the skills of those groups.
+- **telegram**: Telegram channel with forum-topic routing by repo, shared by Claude Code and OpenCode sessions (one poller, leader takeover). Source and setup: [`skills/mission-control-center/telegram-plugin/`](skills/mission-control-center/telegram-plugin/README.md).
+
+## Development
+
+See [`AGENTS.md`](AGENTS.md). Run `scripts/check` before each push; the repo has no CI.
