@@ -14,7 +14,7 @@ while :; do
   if ! screen=$(rex capture -s "$session" -b "$block" --trim 2>/dev/null); then
     echo "pane gone; report: $result"; exit 1
   fi
-  if printf '%s\n' "$screen" | tail -40 | grep -Eq 'Hooks need review|Do you want to proceed|Do you trust|Would you like to run|Allow this|Press enter to continue|needs your approval'; then
+  if printf '%s\n' "$screen" | tail -40 | grep -Eq 'Hooks need review|Do you want to proceed|Do you trust|Would you like to run|Allow this|Press enter to continue|needs your approval|New MCP server found|Enter to confirm'; then
     echo "agent stopped at a prompt: $block"; exit 2
   fi
   hash=$(printf '%s' "$screen" | shasum | cut -c1-40)
