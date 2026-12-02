@@ -4,14 +4,14 @@ description: "Sitrep: report fleet state and resolve decisions on a status reque
 argument-hint: "{session} | {since: date, time, or event} {focus: an owner or domain}"
 ---
 
-The user reads a **brief**, not your research: you hold every fact, they get only what changes what they do. Name each item by what it is, with its number or link as support, never a bare list of numbers.
+The user reads a **brief**, not your research: you hold every fact, they get only what changes what they do. Name each item by what it is, with its number or link as support.
 
 ## Session mode
 
 Use it when the argument is `session`, or the user asks to catch up on this session since they last looked. It replaces steps 1 to 4 and 6; step 5 still applies.
 
-1. **Boundary:** the user's last real message before this one. A real message is one the user typed. These are not real messages: messages from subagents, crewmates or other agents, alarms, watch or tracker notices, channel messages, system or hook injections, and skill or command expansions. A message that only relays one of those is not real either.
-2. **Recap from the transcript only:** do not run the fleet map, the tracker or any other tool. Report what happened after the boundary: work finished, PRs opened or merged with their full URLs, failures, decisions taken, new decisions needed, and work still running at the last visible event.
+1. **Boundary:** the user's last real message before this one. A real message is one the user typed. Real messages exclude messages from subagents, crewmates or other agents, alarms, watch or tracker notices, channel messages, system or hook injections, and skill or command expansions, and any message that only relays one of those.
+2. **Recap from the transcript alone**, with no fleet map, tracker or other tool. Report what happened after the boundary: work finished, PRs opened or merged with their full URLs, failures, decisions taken, new decisions needed, and work still running at the last visible event.
 3. **Open decisions:** scan the whole session, not only the interval, for questions put to the user that no later answer of theirs resolved. List each once.
 4. If nothing happened after the boundary and no decision is open, say so in one sentence. If context compaction hid the boundary, say so and recap only what is visible.
 5. Then clear the open decisions with step 5, starting with the one of most impact.
@@ -55,7 +55,7 @@ Before writing, do everything that needs no one: close what is already done, cle
 2. Anomalies that block or cost (quota, failed deploy, dead session), each with its action. Nominal state is not reported.
 3. The fleet: one line per owner, counts and its one most important point (`vc: 9 open, 6 for you, 4 blocked until Dec 1`).
 4. One line of what you already resolved, and one line of maintenance waiting for a go, when there is any.
-5. Three priorities, ranked by WSJF (`cod ÷ size`; cheap items that clear a pending rise), your pick first. Each is a **decision of impact**: it unblocks work, sets scope or direction, or carries cost or risk outside. A trivial yes or no is not one: decide it yourself and report it. For each, about 30 words: the call, your pick, what it changes, the evidence, the risk. Include only decisions supported by the facts.
+5. Three priorities, ranked by WSJF (`cod ÷ size`; cheap items that clear a pending rise), your pick first. Each is a **decision of impact**: it unblocks work, sets scope or direction, or carries cost or risk outside. Decide a trivial yes or no yourself and report it. For each, about 30 words: the call, your pick, what it changes, the evidence, the risk. Include only decisions supported by the facts.
 
 Write the chosen order into `### Decision queue` in Current state of `.mcc/HANDOVER.md`, so a later session resumes it. Recompute only when the facts changed.
 
