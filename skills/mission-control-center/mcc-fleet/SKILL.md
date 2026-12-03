@@ -5,7 +5,7 @@ description: "Fleet: launch or follow up on Rex subagents, contact crewmates, tr
 
 # Fleet
 
-Read `## Mission control` in the current repo's `AGENTS.md`. If `Fleet:` is absent or `none`, report that no backend is configured and stop. **Backend:** for `Fleet: rex (docs/agents/fleet.md)`, read that document first; it specifies owners, launch preparation, permissions, tracker and cleanup. Stop if the backend is unknown or its document is missing.
+Read `## Mission control` in the current repo's `AGENTS.md`. If `Fleet:` is absent or `none`, report that no backend is configured and stop. **Backend:** for `Fleet: rex (docs/agents/fleet.md)`, read that document first; it specifies owners, launch preparation, permissions, tracker and cleanup. Stop if the backend is unknown or its document is missing. When the backend document declares its own commands for launching subagents or messaging agents, use them: they wrap the scripts below and add the backend's checks.
 
 A subagent works on a task and reports to its parent. A crewmate is a persistent agent in another labeled tab or pane. A transfer passes work between agents; a handover is the snapshot made by `mcc-handover`. Each owner writes only its own `.mcc/`.
 
