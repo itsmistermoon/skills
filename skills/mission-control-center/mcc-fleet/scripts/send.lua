@@ -1,6 +1,6 @@
 -- Paste a one-line message into another agent's Rex terminal and submit it.
 --
---   rex do <skill>/scripts/send.lua session=SESSION block=BLOCK message='MESSAGE'
+--   rex do <skill>/scripts/send.lua session=SESSION block=BLOCK message='MESSAGE' [reply='CMD {from}' roles=a,b]
 --
 -- BLOCK is the block ID of the other agent's terminal. team.lua prints this
 -- command, filled in, for each agent in your session.
@@ -9,7 +9,8 @@
 -- so the other agent knows who wrote and how to answer, even if it has never
 -- (When the other terminal's prompt holds typed text, send.lua waits up to
 -- wait=N tries of 3 s, default 20, then fails and saves the message.)
--- heard of this skill. Without "can't see this screen", agents tend to answer
+-- heard of this skill. With reply= and roles=, a sender named in roles gets
+-- that command (with {from} replaced by its name) instead of send.lua's. Without "can't see this screen", agents tend to answer
 -- in their own pane, where nobody reads it.
 local lib = dofile(debug.getinfo(1, "S").source:gsub("^@", ""):match("^(.*[/\\])") .. "lib.lua")
 local session, block = rex.args.session, rex.args.block
@@ -17,6 +18,7 @@ local message = tostring(assert(rex.args.message, "usage: send.lua session=SESSI
 -- A newline would submit half the message.
 assert(not message:find("[\r\n]"), "the message must be one line; put longer text in a file and send its path")
 
-local header = lib.header(lib.me())
+local from_session, from_block = lib.me()
+local header = lib.header(from_session, from_block, rex.args.reply, rex.args.roles)
 lib.attach(session)
 lib.send_guarded(session, block, header .. message, rex.args.wait)

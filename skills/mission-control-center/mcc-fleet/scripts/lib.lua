@@ -177,12 +177,23 @@ function lib.send_command(session, block, message)
     .. " block=" .. lib.quote(block) .. " message=" .. lib.quote(message)
 end
 
-function lib.header(from_session, from_block)
+-- reply: optional command template with {from}, used when the sender's name is
+-- one of the comma-separated roles (a backend command that resolves the
+-- sender's pane live, e.g. "fleet hail {from} '<reply>'").
+function lib.header(from_session, from_block, reply, roles)
   local from
   for _, block in ipairs(lib.blocks(from_session)) do
     if block.id == from_block then from = lib.name(block) end
   end
-  local reply = lib.send_command(from_session, from_block, "<reply>")
+  local listed = false
+  for role in tostring(roles or ""):gmatch("[^,]+") do
+    if role == from then listed = true end
+  end
+  if reply and listed then
+    reply = tostring(reply):gsub("{from}", function() return from end)
+  else
+    reply = lib.send_command(from_session, from_block, "<reply>")
+  end
   return "[from " .. from .. ", who can't see this screen. " .. lib.rule .. " Reply by running: " .. reply .. "] "
 end
 
