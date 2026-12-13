@@ -38,7 +38,7 @@ rex = {
 }
 original_dofile(scripts.."/spawn.lua")
 ''')
-            (root / 'rex').write_text('#!/bin/sh\necho "Do you want to proceed"\n')
+            (root / 'rex').write_text('#!/bin/sh\nprintf "%s\\n" "$*" >> "$(dirname "$0")/rex-calls"\necho "Do you want to proceed"\n')
             (root / 'rex').chmod(0o755)
             env = dict(os.environ, PATH=folder+':'+os.environ['PATH'], REX_SESSION='session:probe', REX_BLOCK='block:parent', TMPDIR=folder)
             # lib.root uses /tmp: choose a unique name, then remove only this probe's artifacts.
@@ -60,6 +60,15 @@ original_dofile(scripts.."/spawn.lua")
                     self.fail(f'{text} ausente en {log.read_text()}')
 
                 wait_for('watch exit: 2')
+                # Sin entrega, watch avisa al padre con el motivo y cómo ver la pestaña.
+                for _ in range(200):
+                    calls = (root / 'rex-calls').read_text()
+                    if 'send.lua' in calls:
+                        break
+                    time.sleep(.01)
+                self.assertIn('send.lua session=session:probe block=block:parent', calls)
+                self.assertIn('stopped without delivering: agent stopped at a prompt: block:probe', calls)
+                self.assertIn('rex capture -s session:probe -b block:probe --trim', calls)
                 result = Path(receipt['result'])
                 result.write_text('STATUS: blocked\nPrueba bloqueada\n')
                 subprocess.run(['bash', str(restart)], env=env, check=True)
