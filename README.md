@@ -7,7 +7,7 @@ moon's agent skills and plugins, versioned here and installed from this repo's m
 Each group is a folder under [`skills/`](skills/) with its own `README.md` that lists its skills.
 
 - **[branding](skills/branding/README.md)**: Imaquinaria brand identity and logo construction.
-- **[misc](skills/misc/README.md)**: general-purpose skills (web search, AEO, prompts, viral hooks, bookmarks, Things).
+- **[misc](skills/misc/README.md)**: general-purpose skills (web search, AEO, prompts, viral hooks, bookmarks, Things, moon's writing voice).
 - **[mission-control-center](skills/mission-control-center/README.md)**: `mcc` session memory, task tracker, away mode, fleet coordination and situation reports for agent work in a repo.
 - **[wiki-radiant](skills/wiki-radiant/README.md)**: personal knowledge base (ingest, query, lint).
 
