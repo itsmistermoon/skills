@@ -1,6 +1,6 @@
 # Mensaje a colegas o clientes
 
-Registro para Slack, correo o comentarios dirigidos a personas del trabajo (jefe de proyecto, compañeros, cliente). Difiere del registro con agentes (`chat.md`) en lo siguiente.
+Registro para Slack, correo o comentarios dirigidos a personas del trabajo (jefe de proyecto, compañeros, cliente). Difiere del registro con agentes (`chat-es.md`) en lo siguiente.
 
 ## Rasgos
 
