@@ -79,12 +79,18 @@ end
 -- Without {prompt}, the prompt goes right after the program, never
 -- last, so a flag that takes several values (claude's --add-dir) can't
 -- swallow it.
-if not placed then table.insert(argv, 2, launch_prompt) end
-if argv[1]:match("codex$") and #roots > 0 then
+-- The program is the first word after an optional `env VAR=value...` prefix.
+local prog = 1
+if argv[1] == "env" then
+  prog = 2
+  while argv[prog] and argv[prog]:match("^[%w_]+=") do prog = prog + 1 end
+end
+if not placed then table.insert(argv, prog + 1, launch_prompt) end
+if argv[prog]:match("codex$") and #roots > 0 then
   local quoted = {}
   for _, path in ipairs(roots) do quoted[#quoted + 1] = '"' .. path:gsub('\\', '\\\\'):gsub('"', '\\"') .. '"' end
-  table.insert(argv, 2, "sandbox_workspace_write.writable_roots=[" .. table.concat(quoted, ",") .. "]")
-  table.insert(argv, 2, "-c")
+  table.insert(argv, prog + 1, "sandbox_workspace_write.writable_roots=[" .. table.concat(quoted, ",") .. "]")
+  table.insert(argv, prog + 1, "-c")
 end
 -- Rex trims leading whitespace; a zero-width space preserves the indent.
 local indent_marker = "\226\128\139"
