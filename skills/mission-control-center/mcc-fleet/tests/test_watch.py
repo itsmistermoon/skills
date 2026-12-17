@@ -74,6 +74,12 @@ original_dofile(scripts.."/spawn.lua")
                 subprocess.run(['bash', str(restart)], env=env, check=True)
                 wait_for('watch exit: 0')
                 self.assertIn('report:', log.read_text())
+                # La entrega también avisa al padre, con el STATUS del informe.
+                for _ in range(200):
+                    if 'delivered, STATUS: blocked' in (root / 'rex-calls').read_text():
+                        break
+                    time.sleep(.01)
+                self.assertIn('delivered, STATUS: blocked', (root / 'rex-calls').read_text())
                 result.rename(task_dir / 'result.previous.md')
                 result.write_text('STATUS: completed\nFollow-up resuelto\n')
                 subprocess.run(['bash', str(restart)], env=env, check=True)

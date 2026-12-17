@@ -162,13 +162,17 @@ local watch = lib.quote(lib.dir .. "watch.sh") .. " " .. lib.quote(session) .. "
   .. (a.tracker and (" " .. lib.quote(a.tracker) .. " " .. lib.quote(task_dir)) or "")
 if a.notify == "file" then
   local log, restart = task_dir .. "/watch.log", task_dir .. "/watch-start.sh"
-  -- On anything but delivery (prompt, idle, pane gone), tell the parent, which
-  -- otherwise only learns by polling watch.log.
+  -- Without delivery (prompt, idle, pane gone), tell the parent the reason.
   local alert = "rex do " .. lib.quote(lib.dir .. "send.lua") .. " session=" .. lib.quote(session)
     .. " block=" .. lib.quote(me) .. ' message="' .. task_id .. ' stopped without delivering: $out. See its tab with: rex capture -s '
     .. session .. " -b " .. block .. ' --trim. Watch log: ' .. log .. '"'
+  -- On delivery too, so the parent doesn't have to poll watch.log.
+  local delivered = "rex do " .. lib.quote(lib.dir .. "send.lua") .. " session=" .. lib.quote(session)
+    .. " block=" .. lib.quote(me) .. ' message="' .. task_id .. ' delivered, $st. Read ' .. result
+    .. ". If it's completed and checks out, run the close command in " .. close_file .. '."'
   local run = 'out=$(' .. watch .. '); code=$?; echo "$out"; echo "watch exit: $code"; '
-    .. 'if [ "$code" -ne 0 ]; then out=$(printf %s "$out" | tail -1 | tr -d "\\"\\\\$\\`"); ' .. alert .. '; fi; exit "$code"'
+    .. 'if [ "$code" -ne 0 ]; then out=$(printf %s "$out" | tail -1 | tr -d "\\"\\\\$\\`"); ' .. alert .. '; '
+    .. 'else st=$(head -1 ' .. lib.quote(result) .. ' | tr -d "\\"\\\\$\\`"); ' .. delivered .. '; fi; exit "$code"'
   lib.write(restart, "#!/usr/bin/env bash\nnohup bash -c " .. lib.quote(run)
     .. " > " .. lib.quote(log) .. " 2>&1 < /dev/null &\n")
   local started = assert(rex.exec({ "sh", "-c", "bash " .. lib.quote(restart) }))
