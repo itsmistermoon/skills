@@ -10,6 +10,10 @@ local cases = {
   {"codex placeholder", E.."[1m›"..E.."[0m "..E.."[2mAsk Codex to do anything"..E.."[0m\n\n  GPT-6.1-Sol low · 5h", false},
   {"codex texto", "› hola\n\n  GPT", true},
   {"sin prompt", "nada aquí", false},
+  {"opencode vacío", "  ┃ mensaje enviado\n\n  ┃\n  ┃\n  ┃\n  ┃  Build auto · Sonnet 5.5 Claude Agent · low          ~/launchpad/moon-hq:main\n  ╹▀▀▀▀▀▀\n   esc interrupt   ctrl+p commands", false},
+  {"opencode texto", "  ┃ mensaje enviado\n\n  ┃\n  ┃  quiero continuar\n  ┃\n  ┃  Build auto · Sonnet 5.5 Claude Agent · low          ~/launchpad/moon-hq:main\n  ╹▀▀▀▀▀▀\n   esc interrupt   ctrl+p commands", true},
+  {"opencode vacío con barra lateral", "  ┃ mensaje enviado\n\n  ┃                    Context 51.9K\n  ┃\n  ┃\n  ┃  Build auto · Sonnet 5.5 Claude Agent · low          ~/launchpad/moon-hq:main\n  ╹▀▀▀▀▀▀\n   esc interrupt   ctrl+p commands", false},
+  {"opencode texto multilínea", "  ┃ mensaje enviado\n\n  ┃  primera\n  ┃  segunda\n  ┃\n  ┃  Build auto · Sonnet 5.5 Claude Agent · low          ~/launchpad/moon-hq:main\n  ╹▀▀▀▀▀▀\n   esc interrupt   ctrl+p commands", true},
 }
 local bad = 0
 for _, c in ipairs(cases) do local got = lib.input_has_text(c[2]); print((got == c[3]) and "ok " or "MAL", c[1], got); if got ~= c[3] then bad = bad + 1 end end

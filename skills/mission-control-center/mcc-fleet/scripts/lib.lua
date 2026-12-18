@@ -119,7 +119,23 @@ end
 
 function lib.input_has_text(screen)
   local lines = {}
-  for raw in screen:gmatch("[^\r\n]*") do lines[#lines + 1] = visible(raw) end
+  for raw in (screen .. "\n"):gmatch("(.-)\r?\n") do lines[#lines + 1] = visible(raw) end
+  -- OpenCode draws its input as a box of ┃ rows closed by ╹▀▀▀; the row above the
+  -- border is the status line (Build · model). Typed text sits two columns after ┃;
+  -- text further right is the sidebar beside the box, not input.
+  local border
+  for i, line in ipairs(lines) do
+    if line:match("^%s*╹▀") then border = i end
+  end
+  if border then
+    for i = border - 2, 1, -1 do
+      local row = lines[i]:match("^%s*┃(.*)$")
+      if not row then break end
+      local lead = row:match("^(%s*)%S")
+      if lead and #lead <= 3 then return true end
+    end
+    return false
+  end
   local at, mark
   for i, line in ipairs(lines) do
     if line:match("^%s*❯") then at, mark = i, "❯" elseif line:match("^%s*›") then at, mark = i, "›" end
