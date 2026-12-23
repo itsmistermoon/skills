@@ -2,7 +2,7 @@
 
 You are a subagent. {nesting}
 Work only in `{checkout}`. {worktree}
-The parent owns integration and cleanup. Follow the task's permissions and verification instructions.
+The parent owns integration and cleanup. Follow the task's permissions and verification instructions. If the checkout has a `verify*` skill (in `.agents/skills/` or `.claude/skills/`) that covers your change, run it and paste what it ran and showed under verification; say plainly what you could not test end to end.
 
 When done or blocked, write a complete report to a temporary file beside `{result}`. Its first line is `STATUS: completed`, `STATUS: failed`, or `STATUS: blocked`. Include changes, verification, remaining work, checkout, branch, commits and any full PR URLs. Leave no uncommitted changes unless the task says otherwise. Deliver the report by renaming the temporary file to `{result}` as the final report-writing step. Follow any backend tracker instructions before signaling delivery.
 
