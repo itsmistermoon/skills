@@ -1,24 +1,17 @@
 ---
 name: things
-description: Things app tasks (macOS). Use when creating, updating or reviewing to-dos, projects or checklists in Things, or when a repo's task tracker is Things.
+description: Things: moon's to-dos, projects and checklists in the Things app (macOS). Use when creating, updating, completing or reviewing items in Things, when moon names a Things list or project, or when a repo's task tracker is Things.
 ---
 
 # Things
 
-The [Things MCP](https://github.com/mathiswrong/Things-MCP) connector is the interface: every read and every write goes through it.
+The official Things MCP server (`things`, run by `thingscli mcp` inside Things.app) is the only interface. Its tool descriptions explain each call; this skill adds only moon's conventions.
 
-## Checklists
+## Rules
 
-- Add rows with `things_edit_extras` `appendChecklist`. The user checks rows by hand, so `checklist` (full replacement) is only for lists nobody has touched.
-- `edit_extras` reads the Things URL token from the login Keychain (service `Things MCP URLs`, account `default`). On `URL_AUTH_REQUIRED`, the user stores it from Things → Settings → General → Enable Things URLs.
-
-## Database fallback
-
-The connector cannot read checklist rows. For those only, query the Things database read-only:
-
-```sh
-DB=$(ls -d ~/Library/Group\ Containers/*culturedcode*/ThingsData-*/Things\ Database.thingsdatabase/main.sqlite)
-sqlite3 -readonly "$DB" "select title, status from TMChecklistItem where task='<todo-id>' order by \"index\""
-```
-
-`status`: 0 open, 2 canceled, 3 completed. `task` is the connector's to-do ID.
+- Read and write Things through the `things` server alone. When it can't do something, say so and offer Things' URL scheme, Shortcuts or AppleScript, which go through the app.
+- Refer to items by the IDs the server returns, and read an item before changing it, so an update starts from its current state.
+- Checklists come back with their items' IDs. To add rows, use `append-checklist-items` (or `prepend-`): moon checks rows by hand, and `checklist-items` replaces the whole list.
+- Use `dryRun` first for any call that changes more than the item moon named, and tell moon about the `effects` the call reports.
+- To remove an item, set `trashed`; `DeleteItems` can't be undone, so it needs moon's word.
+- Keep Things current: complete or update the item when the work it describes changes.
