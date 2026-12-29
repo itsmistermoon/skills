@@ -8,7 +8,7 @@ description: "Swarm research for a hard problem: dozens of cheap web seekers (GP
 Four roles, each in its own context:
 
 - **Requester:** the agent the user asked, you. Writes the brief, launches the conductor, and receives only the result of the experiments.
-- **Conductor:** a separate agent that runs the swarm and the experiments, following [conductor.md](references/conductor.md).
+- **Conductor:** a separate agent that runs the swarm and splits the experiments among parallel subagents, following [conductor.md](references/conductor.md).
 - **Seekers:** many GPT Luna agents, one per angle, with web search only.
 - **Synthesizer:** a fresh Opus that reads every finding and ranks the ideas.
 
@@ -30,7 +30,7 @@ Write a task file with the absolute run folder, what the experiments may touch (
 
 > You are the conductor of a swarm. Read `<skill>/references/conductor.md` and follow it for the run folder `<absolute path>`.
 
-Launch it as an Opus subagent and follow it through `mcc-fleet`; in moon's fleet, `fleet sa swarm-<slug> --claude --model opus --task <file>`. Without a fleet, use the host's own subagents.
+Launch it as an Opus subagent and follow it through `mcc-fleet`; in moon's fleet, `fleet sa swarm-<slug> --claude --model opus --depth 1 --task <file>` (`--depth 1` lets it split the experiments among subagents). Without a fleet, use the host's own subagents.
 
 **Done when:** the conductor is running and its watch is set. Continue with other work.
 

@@ -35,9 +35,15 @@ A fresh Opus reads the findings, opens the sources its conclusions rest on, and 
 
 ## 4. Experiment
 
-Run the experiments yourself, cheapest and most decisive first. Each is a throwaway prototype in your own checkout or a temporary folder, with its pass/fail threshold written before it runs. Stay within what your task lets you touch. An experiment that reaches production, spends money or uses the user's accounts waits for their go: list it as pending.
+Take the cheapest and most decisive ideas first, and write each experiment's pass/fail threshold before it runs.
 
-Record each in `experiments.md`: hypothesis, threshold, command, result, verdict (confirmed, refuted, inconclusive).
+Sort them into lanes. Experiments that share something they could disturb (a session, a port, a file, a repo) go one after another in the same lane. Speed or resource measurements all share one lane, and run while the others are idle. Independent lanes run at the same time: give each to its own subagent, up to 4 at once, with a cheaper model such as Sonnet when the steps are already spelled out. A test repeated per program, version or dataset is usually one lane for each. With a single lane, or experiments of a couple of minutes, run them yourself.
+
+Use your host's own subagents; use `mcc-fleet` when a lane needs its own checkout or terminal tab. Give each one its hypotheses, thresholds, setup, limits copied from your task, and a results file of its own, `experiments/<lane>.md`. Before accepting a lane, check its numbers against its raw output.
+
+Each experiment is a throwaway prototype in a checkout or a temporary folder, within what your task lets you touch. One that reaches production, spends money or uses the user's accounts waits for their go: list it as pending.
+
+Gather the lanes in `experiments.md`: hypothesis, threshold, command, result, verdict (confirmed, refuted, inconclusive).
 
 **Done when:** the top three ideas have a verdict, or an earlier one already solves the problem.
 
