@@ -9,7 +9,7 @@ lib.dir = debug.getinfo(1, "S").source:gsub("^@", ""):match("^(.*[/\\])")
 
 -- Rex tells every agent to name its session when its first task arrives.
 -- The session and its tabs belong to the user, and tab labels are how agents
--- find each other, so every launch prompt and message says this.
+-- find each other, so every launch prompt says this.
 lib.rule = "Don't rename the Rex session or your tab."
 
 -- Agent sandboxes usually let programs write to /tmp.
@@ -280,7 +280,7 @@ function lib.header(from_session, from_block, reply, roles)
   else
     reply = lib.send_command(from_session, from_block, "<reply>")
   end
-  return "[from " .. from .. ", who can't see this screen. " .. lib.rule .. " Reply by running: " .. reply .. "] "
+  return "[from " .. from .. ", who can't see this screen. Reply: " .. reply .. "] "
 end
 
 return lib

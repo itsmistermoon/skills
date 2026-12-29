@@ -10,7 +10,7 @@
 -- BLOCK is the block ID of the other agent's terminal. team.lua prints this
 -- command, filled in, for each agent in your session.
 -- The message arrives as
---   [from <your name>, who can't see this screen. <rule> Reply by running: <command>] MESSAGE
+--   [from <your name>, who can't see this screen. Reply: <command>] MESSAGE
 -- so the other agent knows who wrote and how to answer, even if it has never
 -- (When the other terminal's prompt holds typed text, send.lua waits up to
 -- wait=N tries of 3 s, default 20, then fails and saves the message.)
@@ -24,6 +24,8 @@ local message = tostring(assert(rex.args.message, "usage: send.lua session=SESSI
 assert(not message:find("[\r\n]"), "the message must be one line; put longer text in a file and send its path")
 
 local from_session, from_block = lib.me()
-local header = lib.header(from_session, from_block, rex.args.reply, rex.args.roles)
+-- A watch reports to the agent that started it, from that agent's own block: nobody to reply to.
+local header = from_block == block and "[fleet] "
+  or lib.header(from_session, from_block, rex.args.reply, rex.args.roles)
 lib.attach(session)
 lib.send_guarded(session, block, header .. message, rex.args.wait)
