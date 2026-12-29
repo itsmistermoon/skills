@@ -1,7 +1,7 @@
 -- Send a one-line message to another agent's Rex terminal.
 --
--- OpenCode and Claude Code panes receive it without touching their prompt
--- (lib.send_inbox, lib.send_claude), and it prints whether the agent has read
+-- OpenCode, Claude Code and Codex panes receive it without touching their prompt
+-- (lib.send_inbox, lib.send_claude, lib.send_codex), and it prints whether the agent has read
 -- it or will when its current step ends. Other panes get it pasted, once their
 -- prompt is empty.
 --

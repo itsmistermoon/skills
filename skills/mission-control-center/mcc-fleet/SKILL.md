@@ -46,7 +46,7 @@ Run `rex do <skill>/scripts/team.lua` to list the session and commands addressed
 
 ## Message delivery
 
-`send.lua` and alarms reach OpenCode and Claude Code without using the prompt, so a person's draft neither blocks nor suffers. The result says `visto` (in the conversation) or `en cola` (stored; read when the current step ends): both mean delivered, so do not resend. `enviado` means it was pasted, the fallback for Codex and shells.
+`send.lua` and alarms reach OpenCode, Claude Code and Codex without using the prompt, so a person's draft neither blocks nor suffers. The result says `visto` (in the conversation) or `en cola` (stored; read when the current step ends): both mean delivered, so do not resend. `enviado` means it was pasted, the fallback for shells and panes whose own route is missing. Codex checks its queue every 10 s or so, and after Esc holds the message until the person writes.
 
 OpenCode needs the plugin once per machine: link `opencode-inbox/` as `~/.config/opencode/plugins/rex-fleet-inbox`. Open sessions load it at once.
 

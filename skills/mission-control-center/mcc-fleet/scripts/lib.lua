@@ -194,22 +194,33 @@ function lib.send_inbox(block, text)
   return true
 end
 
+-- The pid of the program in front in a pane, if it is the one named.
+local function foreground(session, block, name)
+  local r = rex.exec({ "rex", "block", "call", "-s", session, "-b", block, "process" })
+  local front = r and r.ok and (r.stdout or ""):match('"foreground"%s*:%s*(%b{})')
+  return front and front:match('"name"%s*:%s*"([^"]*)"') == name and front:match('"pid"%s*:%s*(%d+)') or nil
+end
+
+-- A tag that finds one message in a transcript.
+local function message_id()
+  return string.format("msg:%d%06d", os.time(), math.random(0, 999999))
+end
+
 -- Claude Code listens on a local socket that its own cross-session messages
 -- use, and starts or joins a turn without touching the prompt. The format is
 -- undocumented, so any failure before the message is handed over returns false
 -- and the caller pastes. The transcript shows when Claude has read it.
 function lib.send_claude(session, block, text)
-  local r = rex.exec({ "rex", "block", "call", "-s", session, "-b", block, "process" })
-  local front = r and r.ok and (r.stdout or ""):match('"foreground"%s*:%s*(%b{})')
-  if not front or front:match('"name"%s*:%s*"([^"]*)"') ~= "claude" then return false end
+  local pid = foreground(session, block, "claude")
+  if not pid then return false end
   local home = os.getenv("HOME")
-  local f = io.open(home .. "/.claude/sessions/" .. (front:match('"pid"%s*:%s*(%d+)') or "") .. ".json")
+  local f = io.open(home .. "/.claude/sessions/" .. pid .. ".json")
   if not f then return false end
   local info = f:read("*a")
   f:close()
   local socket, chat = info:match('"messagingSocketPath"%s*:%s*"([^"]+)"'), info:match('"sessionId"%s*:%s*"([%w-]+)"')
   if not socket or not chat then return false end
-  local id = string.format("msg:%d%06d", os.time(), math.random(0, 999999))
+  local id = message_id()
   local content = (text .. " [" .. id .. "]"):gsub('[%c"\\]', function(c) return string.format("\\u%04x", c:byte()) end)
   local sent = rex.exec({ "sh", "-c", 'printf "%s\\n" "$1" | nc -U -w 1 "$2"', "sh",
     '{"type":"user","message":{"role":"user","content":"' .. content .. '"}}', socket })
@@ -226,9 +237,37 @@ function lib.send_claude(session, block, text)
   return true
 end
 
+-- Codex has a message queue per thread. A pane's thread is the transcript its
+-- process holds open. Codex looks at the queue every 10 s or so when idle, and
+-- when the turn ends if busy; after Esc it waits for the person's next message.
+function lib.send_codex(session, block, text)
+  local pid = foreground(session, block, "codex")
+  if not pid then return false end
+  local open = rex.exec({ "lsof", "-nP", "-Fn", "-p", pid })
+  local transcript, thread
+  for path, uuid in ((open or {}).stdout or ""):gmatch("n(/[^\n]*/rollout%-[^\n]-%-(%x+%-%x+%-%x+%-%x+%-%x+)%.jsonl)") do
+    if transcript and transcript ~= path then return false end -- several threads: can't tell which one is shown
+    transcript, thread = path, uuid
+  end
+  if not thread then return false end
+  local id = message_id()
+  local queued = rex.exec({ "codex", "queue", "--thread", thread, "--message=" .. text .. " [" .. id .. "]" })
+  if not (queued and queued.ok) then return false end
+  for _ = 1, 24 do
+    local seen = rex.exec({ "sh", "-c", 'grep -F "$1" "$2" | grep -q \'"role":"user"\'', "sh", id, transcript })
+    if seen and seen.ok then
+      print("entregado al panel " .. tostring(block) .. " (visto)")
+      return true
+    end
+    rex.exec({ "sleep", "0.5" })
+  end
+  print("entregado al panel " .. tostring(block) .. " (en cola: lo leerá al terminar el turno)")
+  return true
+end
+
 -- Mensajes y alarmas comparten la misma espera y comprobación de entrada.
 function lib.send_guarded(session, block, text, tries)
-  if lib.send_inbox(block, text) or lib.send_claude(session, block, text) then return end
+  if lib.send_inbox(block, text) or lib.send_claude(session, block, text) or lib.send_codex(session, block, text) then return end
   tries = tonumber(tries or 20)
   local function quiet()
     if lib.input_pending(session, block) then return false end

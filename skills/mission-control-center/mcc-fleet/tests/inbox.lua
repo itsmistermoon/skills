@@ -27,5 +27,19 @@ beat(0); on_sleep = step("msg", "taken"); check("tomado sin leer: en cola, no se
 check("panel sin Claude: se pega", lib.send_claude("s", "block:b1", "x") == false)
 process = '{"foreground":{"pid":999999999,"name":"claude"}}'
 check("Claude sin socket: se pega", lib.send_claude("s", "block:b1", "x") == false)
+-- Codex: un hilo abierto se usa; varios o ninguno, se pega.
+local lsof, queue, asked = "", { ok = true, stdout = "" }, nil
+local plain = rex.exec
+rex.exec = function(argv)
+  if argv[1] == "lsof" then return { ok = true, stdout = lsof } end
+  if argv[1] == "codex" then asked = argv; return queue end
+  return plain(argv)
+end
+process = '{"foreground":{"pid":7,"name":"codex"}}'
+local function rollout(n) return "n/x/rollout-2026-12-29T02-17-12-01a2c03b-28ef-73e3-83dc-2ae076e73f1" .. n .. ".jsonl\n" end
+check("Codex sin hilo: se pega", lib.send_codex("s", "b", "x") == false and not asked)
+lsof = rollout("a") .. rollout("b"); check("Codex con dos hilos: se pega", lib.send_codex("s", "b", "x") == false and not asked)
+lsof = rollout("a") .. rollout("a"); check("Codex: usa el hilo del panel", lib.send_codex("s", "b", "-x") == true and asked[4] == "01a2c03b-28ef-73e3-83dc-2ae076e73f1a" and asked[5]:match("^%-%-message=%-x "))
+queue = { ok = false }; check("Codex rechaza: se pega", lib.send_codex("s", "b", "x") == false)
 os.execute("rm -rf " .. lib.root)
 os.exit(bad)
