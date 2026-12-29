@@ -1,4 +1,9 @@
--- Paste a one-line message into another agent's Rex terminal and submit it.
+-- Send a one-line message to another agent's Rex terminal.
+--
+-- OpenCode and Claude Code panes receive it without touching their prompt
+-- (lib.send_inbox, lib.send_claude), and it prints whether the agent has read
+-- it or will when its current step ends. Other panes get it pasted, once their
+-- prompt is empty.
 --
 --   rex do <skill>/scripts/send.lua session=SESSION block=BLOCK message='MESSAGE' [reply='CMD {from}' roles=a,b]
 --

@@ -44,6 +44,12 @@ Run `rex do <skill>/scripts/team.lua` to list the session and commands addressed
 
 [rex-agent-restore](https://github.com/pattont/RexAgentRestore) can resume saved agent chats after Rex restarts. It does not restore alarms; check and recreate them separately.
 
+## Message delivery
+
+`send.lua` and alarms reach OpenCode and Claude Code without using the prompt, so a person's draft neither blocks nor suffers. The result says `visto` (in the conversation) or `en cola` (stored; read when the current step ends): both mean delivered, so do not resend. `enviado` means it was pasted, the fallback for Codex and shells.
+
+OpenCode needs the plugin once per machine: link `opencode-inbox/` as `~/.config/opencode/plugins/rex-fleet-inbox`. Open sessions load it at once.
+
 ## Cleanup
 
 After review and integration, `scripts/land-cleanup.sh <worktree> [main]` fetches the named branch from origin and checks that the worktree is clean and its tree has landed, including squash merges. A failed fetch aborts the check. Follow the backend's cleanup procedure and obtain any required approval before removing a worktree or branch. **Done when:** integration checks pass and authorized cleanup is verified, or the retained checkout and blocker are reported.

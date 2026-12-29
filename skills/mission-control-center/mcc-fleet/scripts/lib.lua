@@ -1,6 +1,7 @@
 -- Shared by the scripts. Rex runs them with `rex do`,
 -- so they need nothing but rex.
 local lib = {}
+math.randomseed(os.time() + math.floor(os.clock() * 1e6))
 
 lib.windows = package.config:sub(1, 1) == "\\"
 lib.sep = lib.windows and "\\" or "/"
@@ -157,8 +158,77 @@ function lib.input_pending(session, block)
   return lib.input_has_text(r.stdout)
 end
 
+-- OpenCode panes run opencode-inbox/tui.js, which takes messages from a folder
+-- and never touches the prompt. Returns false when the pane has no live inbox;
+-- the caller then pastes. Once taken, a message is never pasted: that would
+-- deliver it twice.
+function lib.send_inbox(block, text)
+  local dir = lib.path("inbox", (tostring(block):gsub("^block:", "")))
+  local function exists(path)
+    local f = io.open(path)
+    if f then f:close() end
+    return f ~= nil
+  end
+  local alive = io.open(dir .. "/alive")
+  if not alive then return false end
+  local beat = tonumber(alive:read("*l") or "") or 0
+  alive:close()
+  if os.time() - beat > 5 then return false end
+  local id = string.format("%d%06d", os.time(), math.random(0, 999999))
+  local path = dir .. "/" .. id
+  lib.write(path .. ".tmp", text)
+  assert(os.rename(path .. ".tmp", path .. ".msg"))
+  for _ = 1, 20 do
+    rex.exec({ "sleep", "0.25" })
+    if exists(path .. ".seen") then
+      os.remove(path .. ".seen")
+      print("entregado al panel " .. tostring(block) .. " (visto)")
+      return true
+    end
+  end
+  if os.rename(path .. ".msg", path .. ".withdrawn") then
+    os.remove(path .. ".withdrawn")
+    return false
+  end
+  print("entregado al panel " .. tostring(block) .. " (en cola: lo leerá al terminar el paso en curso)")
+  return true
+end
+
+-- Claude Code listens on a local socket that its own cross-session messages
+-- use, and starts or joins a turn without touching the prompt. The format is
+-- undocumented, so any failure before the message is handed over returns false
+-- and the caller pastes. The transcript shows when Claude has read it.
+function lib.send_claude(session, block, text)
+  local r = rex.exec({ "rex", "block", "call", "-s", session, "-b", block, "process" })
+  local front = r and r.ok and (r.stdout or ""):match('"foreground"%s*:%s*(%b{})')
+  if not front or front:match('"name"%s*:%s*"([^"]*)"') ~= "claude" then return false end
+  local home = os.getenv("HOME")
+  local f = io.open(home .. "/.claude/sessions/" .. (front:match('"pid"%s*:%s*(%d+)') or "") .. ".json")
+  if not f then return false end
+  local info = f:read("*a")
+  f:close()
+  local socket, chat = info:match('"messagingSocketPath"%s*:%s*"([^"]+)"'), info:match('"sessionId"%s*:%s*"([%w-]+)"')
+  if not socket or not chat then return false end
+  local id = string.format("msg:%d%06d", os.time(), math.random(0, 999999))
+  local content = (text .. " [" .. id .. "]"):gsub('[%c"\\]', function(c) return string.format("\\u%04x", c:byte()) end)
+  local sent = rex.exec({ "sh", "-c", 'printf "%s\\n" "$1" | nc -U -w 1 "$2"', "sh",
+    '{"type":"user","message":{"role":"user","content":"' .. content .. '"}}', socket })
+  if not (sent and sent.ok) then return false end
+  for _ = 1, 20 do
+    local seen = rex.exec({ "sh", "-c", 'grep -hF "$1" "$HOME"/.claude/projects/*/"$2".jsonl | grep -qE \'"type":"(user|attachment)"\'', "sh", id, chat })
+    if seen and seen.ok then
+      print("entregado al panel " .. tostring(block) .. " (visto)")
+      return true
+    end
+    rex.exec({ "sleep", "0.25" })
+  end
+  print("entregado al panel " .. tostring(block) .. " (en cola: lo leerá al terminar el paso en curso)")
+  return true
+end
+
 -- Mensajes y alarmas comparten la misma espera y comprobación de entrada.
 function lib.send_guarded(session, block, text, tries)
+  if lib.send_inbox(block, text) or lib.send_claude(session, block, text) then return end
   tries = tonumber(tries or 20)
   local function quiet()
     if lib.input_pending(session, block) then return false end
