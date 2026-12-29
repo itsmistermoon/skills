@@ -1,6 +1,6 @@
 ---
 name: things
-description: Things: moon's to-dos, projects and checklists in the Things app (macOS). Use when creating, updating, completing or reviewing items in Things, when moon names a Things list or project, or when a repo's task tracker is Things.
+description: "Things: moon's to-dos, projects and checklists in the Things app (macOS). Use when creating, updating, completing or reviewing items in Things, when moon names a Things list or project, or when a repo's task tracker is Things."
 ---
 
 # Things
