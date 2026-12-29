@@ -170,11 +170,11 @@ if a.notify == "file" then
   local log, restart = task_dir .. "/watch.log", task_dir .. "/watch-start.sh"
   -- Without delivery (prompt, idle, pane gone), tell the parent the reason.
   local alert = "rex do " .. lib.quote(lib.dir .. "send.lua") .. " session=" .. lib.quote(session)
-    .. " block=" .. lib.quote(me) .. ' message="' .. task_id .. ' stopped without delivering: $out. See its tab with: rex capture -s '
+    .. " block=" .. lib.quote(me) .. " subagent=" .. lib.quote(a.name) .. ' message="' .. task_id .. ' stopped without delivering: $out. See its tab with: rex capture -s '
     .. session .. " -b " .. block .. ' --trim. Watch log: ' .. log .. '"'
   -- On delivery too, so the parent doesn't have to poll watch.log.
   local delivered = "rex do " .. lib.quote(lib.dir .. "send.lua") .. " session=" .. lib.quote(session)
-    .. " block=" .. lib.quote(me) .. ' message="' .. task_id .. ' delivered, $st. Read ' .. result
+    .. " block=" .. lib.quote(me) .. " subagent=" .. lib.quote(a.name) .. ' message="' .. task_id .. ' delivered, $st. Read ' .. result
     .. ". If it's completed and checks out, run the close command in " .. close_file .. '."'
   local run = 'out=$(' .. watch .. '); code=$?; echo "$out"; echo "watch exit: $code"; '
     .. 'if [ "$code" -ne 0 ]; then out=$(printf %s "$out" | tail -1 | tr -d "\\"\\\\$\\`"); ' .. alert .. '; '

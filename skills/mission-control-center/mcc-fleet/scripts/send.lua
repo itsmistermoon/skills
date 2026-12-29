@@ -24,8 +24,8 @@ local message = tostring(assert(rex.args.message, "usage: send.lua session=SESSI
 assert(not message:find("[\r\n]"), "the message must be one line; put longer text in a file and send its path")
 
 local from_session, from_block = lib.me()
--- A watch reports to the agent that started it, from that agent's own block: nobody to reply to.
-local header = from_block == block and "[fleet] "
+-- A subagent's watch runs in its parent's block, so it names the subagent it speaks for.
+local header = rex.args.subagent and "[subagent " .. tostring(rex.args.subagent) .. "] "
   or lib.header(from_session, from_block, rex.args.reply, rex.args.roles)
 lib.attach(session)
 lib.send_guarded(session, block, header .. message, rex.args.wait)
